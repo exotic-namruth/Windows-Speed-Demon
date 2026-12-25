@@ -28,21 +28,15 @@ for /f "tokens=1-3 delims=/- " %%a in ("%date%") do set _DATE=%%a-%%b-%%c
 set _TIME=%time::=-%
 set LOG=%LOGDIR%\UltraDeepClean_%_DATE%_%_TIME%.log
 
-call :TS && echo === UltraDeepClean started at %DATE% %TIME% === | tee.exe -a "%LOG%" 2>nul || echo === UltraDeepClean started at %DATE% %TIME% === >> "%LOG%"
+echo === UltraDeepClean started at %DATE% %TIME% === >> "%LOG%"
 echo [i] Logs at: "%LOG%"
 echo.
-
-:: Provide a lightweight tee if missing
-where tee.exe >nul 2>&1
-if errorlevel 1 (
-  powershell -NoProfile -Command "$in=[Console]::In.ReadToEnd(); $in | Tee-Object -FilePath '%LOG%' | Out-Null" < NUL > NUL 2>&1
-)
 
 :: -----------------------------
 :: Restore point (if System Protection is on)
 :: -----------------------------
 echo [i] Creating a system restore point (if enabled)...
-powershell -NoProfile -Command "try{Checkpoint-Computer -Description 'UltraDeepClean' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop; '  [+] Restore point created'}catch{'  [!] Restore point not created: ' + $_.Exception.Message}" | tee.exe -a "%LOG%" 2>nul >> "%LOG%"
+powershell -NoProfile -Command "& { try{Checkpoint-Computer -Description 'UltraDeepClean' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop; '  [+] Restore point created'}catch{'  [-] Restore point not created: ' + $_.Exception.Message} } | ForEach-Object { $_; Add-Content -LiteralPath $env:LOG -Value $_ }"
 echo.
 
 :: -----------------------------
@@ -152,7 +146,7 @@ forfiles /p "C:\Windows\Logs\CBS" /m *.log /d -14 /c "cmd /c del /q @file" >> "%
 :: Recycle Bin
 :: -----------------------------
 echo [i] Emptying Recycle Bin...
-powershell -NoProfile -Command "try{Clear-RecycleBin -Force -ErrorAction Stop; '  [+] Recycle Bin cleared'}catch{'  [!] Recycle Bin not cleared: ' + $_.Exception.Message}" | tee.exe -a "%LOG%" 2>nul >> "%LOG%"
+powershell -NoProfile -Command "& { try{Clear-RecycleBin -Force -ErrorAction Stop; '  [+] Recycle Bin cleared'}catch{'  [-] Recycle Bin not cleared: ' + $_.Exception.Message} } | ForEach-Object { $_; Add-Content -LiteralPath $env:LOG -Value $_ }"
 
 :: -----------------------------
 :: DNS cache
@@ -209,15 +203,11 @@ start explorer.exe
 echo [i] Measuring free space after...
 for /f "usebackq tokens=1,3" %%a in (`powershell -NoProfile -Command "(Get-PSDrive -PSProvider FileSystem ^| Where-Object {$_.Root -eq '%SystemDrive%'} ^| Select-Object -Expand Free)"`) do set FREE_AFTER=%%a
 
-powershell -NoProfile -Command "$before=%FREE_BEFORE%; $after=%FREE_AFTER%; $delta=$after-$before; '{0:N0} bytes freed' -f $delta" | tee.exe -a "%LOG%" 2>nul >> "%LOG%"
+powershell -NoProfile -Command "& { $before=%FREE_BEFORE%; $after=%FREE_AFTER%; $delta=$after-$before; '{0:N0} bytes freed' -f $delta } | ForEach-Object { $_; Add-Content -LiteralPath $env:LOG -Value $_ }"
 echo.
 echo [+] Done. Check the log at:
 echo     %LOG%
 echo.
 
 pause
-exit /b 0
-
-:TS
-rem no-op time stamp helper
 exit /b 0

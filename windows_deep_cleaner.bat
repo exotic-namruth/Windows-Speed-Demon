@@ -76,7 +76,7 @@ echo. >> "%LOG%"
 :: Create restore point
 :: -----------------------------
 echo %BLUE%[i] Creating system restore point...%NC%
-powershell -NoProfile -Command "try{Checkpoint-Computer -Description 'Pre-DeepClean Backup' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop; Write-Host '  [+] Restore point created successfully' -ForegroundColor Green}catch{Write-Host '  [!] Could not create restore point: ' -NoNewline -ForegroundColor Yellow; Write-Host $_.Exception.Message -ForegroundColor Red}" 2>&1 | tee -a "%LOG%"
+powershell -NoProfile -Command "& { try{Checkpoint-Computer -Description 'Pre-DeepClean Backup' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop; '  [+] Restore point created successfully'}catch{'  [-] Could not create restore point: ' + $_.Exception.Message} } | ForEach-Object { $_; Add-Content -LiteralPath $env:LOG -Value $_ }"
 echo.
 
 :: -----------------------------
@@ -293,7 +293,7 @@ echo.
 echo %CYAN%Calculating space freed...%NC%
 for /f "tokens=1" %%a in ('powershell -NoProfile -Command "([math]::Round((Get-PSDrive -PSProvider FileSystem | Where-Object {$_.Root -eq '%SystemDrive%\'}).Free/1GB,2))"') do set FREE_AFTER=%%a
 
-powershell -NoProfile -Command "$before=%FREE_BEFORE%; $after=%FREE_AFTER%; $freed=[math]::Round($after-$before,2); Write-Host ''; Write-Host 'CLEANUP SUMMARY:' -ForegroundColor Cyan; Write-Host '  Before: '$before' GB free' -ForegroundColor Yellow; Write-Host '  After:  '$after' GB free' -ForegroundColor Yellow; Write-Host '  Freed:  '$freed' GB' -ForegroundColor Green; Write-Host ''; if($freed -gt 0){Write-Host 'SUCCESS: Laptop should run faster now!' -ForegroundColor Green}else{Write-Host 'Note: Minimal space freed, but caches cleared for better performance' -ForegroundColor Yellow}" | tee -a "%LOG%" 2>nul
+powershell -NoProfile -Command "& { $before=%FREE_BEFORE%; $after=%FREE_AFTER%; $freed=[math]::Round($after-$before,2); 'CLEANUP SUMMARY:'; '  Before: ' + $before + ' GB free'; '  After:  ' + $after + ' GB free'; '  Freed:  ' + $freed + ' GB' } | ForEach-Object { $_; Add-Content -LiteralPath $env:LOG -Value $_ }"
 
 echo === CLEANUP COMPLETED === >> "%LOG%"
 echo.
