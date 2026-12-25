@@ -70,8 +70,7 @@ for %%S in (wuauserv bits cryptsvc usosvc dosvc) do (
 :: Measure free space before
 :: -----------------------------
 echo [i] Measuring free space before...
-for /f "usebackq tokens=1,3" %%a in (`powershell -NoProfile -Command "(Get-PSDrive -PSProvider FileSystem ^| Where-Object {$_.Root -eq '%SystemDrive%'} ^| Select-Object -Expand Free)"`) do set FREE_BEFORE=%%a
-for /f "usebackq tokens=1,3" %%a in (`powershell -NoProfile -Command "(Get-PSDrive -PSProvider FileSystem ^| Where-Object {$_.Root -eq '%SystemDrive%'} ^| Select-Object -Expand Used)"`) do set USED_BEFORE=%%a
+for /f %%a in ('powershell -NoProfile -Command "(Get-PSDrive -Name $env:SystemDrive.Substring(0,1)).Free"') do set FREE_BEFORE=%%a
 
 :: -----------------------------
 :: Clean temps (current user and all users)
@@ -169,7 +168,7 @@ dism /online /cleanup-image /AnalyzeComponentStore >> "%LOG%" 2>&1
 :: -----------------------------
 if "%AGG%"=="1" (
   echo [i] Purging Windows Event Logs...
-  powershell -NoProfile -Command "wevtutil el ^| ForEach-Object { try { wevtutil cl $_ } catch {} }"
+  powershell -NoProfile -Command "wevtutil el | ForEach-Object { try { wevtutil cl $_ } catch {} }"
 )
 
 :: -----------------------------
@@ -201,7 +200,7 @@ start explorer.exe
 :: Measure free space after
 :: -----------------------------
 echo [i] Measuring free space after...
-for /f "usebackq tokens=1,3" %%a in (`powershell -NoProfile -Command "(Get-PSDrive -PSProvider FileSystem ^| Where-Object {$_.Root -eq '%SystemDrive%'} ^| Select-Object -Expand Free)"`) do set FREE_AFTER=%%a
+for /f %%a in ('powershell -NoProfile -Command "(Get-PSDrive -Name $env:SystemDrive.Substring(0,1)).Free"') do set FREE_AFTER=%%a
 
 powershell -NoProfile -Command "& { $before=%FREE_BEFORE%; $after=%FREE_AFTER%; $delta=$after-$before; '{0:N0} bytes freed' -f $delta } | ForEach-Object { $_; Add-Content -LiteralPath $env:LOG -Value $_ }"
 echo.
